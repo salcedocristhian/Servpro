@@ -10,7 +10,9 @@ for (const [i, t] of lines.entries()) {
   const f = crypto.createHash('sha1').update(voice + model + t).digest('hex').slice(0, 16) + '.mp3', p = path.join(root, 'audio', f); map[t] = f;
   if (fs.existsSync(p)) continue;
   const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=mp3_44100_128`, { method: 'POST', headers: { 'xi-api-key': key, 'Content-Type': 'application/json' }, body: JSON.stringify({ text: t, model_id: model }) });
-  if (!r.ok) { console.error('Failed on line', i + 1, r.status); process.exit(1); }
+  if (!r.ok) { const detail = (await r.json().catch(() => ({}))).detail;
+    const reason = ['missing_permissions','invalid_api_key','quota_exceeded','voice_not_found','voice_not_available','paid_plan_required','detected_unusual_activity','rate_limit_exceeded','invalid_voice_id','voice_access_denied','insufficient_credits','subscription_required'].find(code => code === detail?.status || code === detail?.code);
+    console.error('Failed on line', i + 1, r.status, reason || 'provider_error'); process.exit(1); }
   const bytes = Buffer.from(await r.arrayBuffer());
   if (!r.headers.get('content-type')?.startsWith('audio/') || bytes.length < 512 ||
       !(bytes.toString('ascii',0,3) === 'ID3' || (bytes[0] === 255 && (bytes[1] & 224) === 224))) throw Error('Invalid MP3 on line ' + (i+1));
