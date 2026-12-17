@@ -1,20 +1,29 @@
 name: Record ONIX voice
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/onix-voice.yml']
 permissions:
   contents: write
 concurrency: onix-voice
 jobs:
   record:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Record ONIX with the configured ELEVENLABS repository secret')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: Record missing lines with ElevenLabs
         env:
-          ELEVEN_API_KEY: ${{ secrets.ELEVEN_API_KEY || secrets.ELEVENLABS_API_KEY }}
+          ELEVEN_API_KEY: ${{ secrets.ELEVENLABS || secrets.ELEVEN_API_KEY || secrets.ELEVENLABS_API_KEY }}
         run: node tools/make-voice.mjs
+      - name: Preserve completed clips if recording stops
+        if: failure() && hashFiles('audio/*.mp3') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: onix-clips
+          path: audio/*.mp3
       - name: Publish verified recordings
         run: |
           git add -- audio/manifest.js audio/*.mp3
