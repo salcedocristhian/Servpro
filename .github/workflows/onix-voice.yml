@@ -1,15 +1,12 @@
 name: Record ONIX voice
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/onix-voice.yml']
 permissions:
   contents: write
 concurrency: onix-voice
 jobs:
   record:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Support standard ElevenLabs API key name for ONIX')
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
