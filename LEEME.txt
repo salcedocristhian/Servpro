@@ -1,0 +1,22 @@
+ÓNIX · 5660 Collins — demo con dos perfiles (Ismel · SERVPRO, Douglas · Stone)
+
+Abrir: index.html pregunta "Who's here?" y carga ismel.html o douglas.html.
+Saltar la historia: agrega ?home al final de ismel.html o douglas.html.
+Repetir la historia: Settings (tres puntos horizontales) > "Watch the intro again".
+
+VOZ (ElevenLabs)
+Opción A, en vivo: en Settings > "Voice · ElevenLabs" pega tu API key y tu Voice ID y toca "Test the voice".
+  La llave se guarda solo en ese navegador (localStorage). No va al repo. Usa una llave restringida a Text to Speech.
+  Cada línea se pide una vez y queda guardada en el dispositivo.
+Opción B, grabada: en tu computadora, con Node 18+:
+  ELEVEN_API_KEY=... ELEVEN_VOICE_ID=... node tools/make-voice.mjs
+  Crea audio/*.mp3 y audio/manifest.js. Sube la carpeta audio y la app habla sin llave en el navegador.
+  Las líneas están en tools/lines.json (Ismel 60, Douglas 47).
+
+DATOS
+Correos del 5660, informe de Coastal del 9 de diciembre, estimados Xactimate de SERVPRO, set Class V firmado el 11 de diciembre,
+recibo de pago del Condado del 14 de diciembre (CLV-20260370). Los estados de permisos llevan la fecha de su fuente; no hay consulta en vivo.
+Los conectores (Outlook, Gmail, portales) son simulados.
+
+AVISO
+El repo es público: incluye planos firmados, nombres, montos y texto de correos. Solo tiene "noindex".

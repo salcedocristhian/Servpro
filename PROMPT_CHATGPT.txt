@@ -1,0 +1,9 @@
+Sube el contenido de este zip al repo salcedocristhian/Servpro, rama main, en la raíz.
+
+Reglas:
+- Solo subir. No edites, no reformatees, no "mejores" ni regeneres ningún archivo.
+- Reemplaza los archivos existentes con los del zip y agrega los nuevos (ismel.html, douglas.html, stormwater.html, js/profile-douglas.js, audio/, tools/, assets/sheets/ con 32 imágenes).
+- No borres nada que no esté en el zip.
+- No agregues ninguna llave, token ni secreto a ningún archivo.
+- Mensaje del commit: "ONIX 5660 demo: two profiles (Ismel, Douglas), permits, projects, ElevenLabs voice"
+- Al terminar, dime solo la lista de archivos que cambiaron, el hash del commit y el link de GitHub Pages.
