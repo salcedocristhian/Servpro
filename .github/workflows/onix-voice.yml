@@ -1,0 +1,25 @@
+name: Record ONIX voice
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: onix-voice
+jobs:
+  record:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Record missing lines with ElevenLabs
+        env:
+          ELEVEN_API_KEY: ${{ secrets.ELEVEN_API_KEY }}
+        run: node tools/make-voice.mjs
+      - name: Publish verified recordings
+        run: |
+          git add -- audio/manifest.js audio/*.mp3
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Add ElevenLabs narration for Ismel and Douglas"
+          git push origin HEAD:main

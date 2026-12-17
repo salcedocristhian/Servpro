@@ -62,7 +62,11 @@
   "Ready when you are, Ismel.",
   "Welcome back, Ismel.",
   "Home. Ready when you are, Ismel.",
-  "Hi Ismel. This is how I sound."
+  "Hi Ismel. This is how I sound.",
+  "Your estimate removes 53% of the wall in your own sketch.",
+  "Three dots down: the menu.",
+  "The little orb: home.",
+  "Three across: settings."
  ],
  "douglas": [
   "Your agent. Your partner.",
@@ -114,6 +118,9 @@
   "Ready when you are, Douglas.",
   "Welcome back, Douglas.",
   "Home. Ready when you are, Douglas.",
-  "Hi Douglas. This is how I sound."
+  "Hi Douglas. This is how I sound.",
+  "Three dots down: the menu.",
+  "The little orb: home.",
+  "Three across: settings."
  ]
 }
