@@ -195,7 +195,9 @@ const Vox = (() => {
   const FILES = window.ONIX_AUDIO || {}, mem = new Map(), pend = new Map(); let au = null, unlocked = false, fails = 0;
   const save = () => { try { localStorage.setItem("onix_voice", JSON.stringify(cfg)); } catch {} };
   const live = () => !!(cfg.key && cfg.voice), has = t => !!FILES[t] || live();
-  const on = () => cfg.on !== false && (Object.keys(FILES).length > 0 || live()) && fails < 4;
+  const synth = window.speechSynthesis;
+  const device = !!(synth && window.SpeechSynthesisUtterance);
+  const on = () => cfg.on !== false && (device || Object.keys(FILES).length > 0 || live());
   const model = () => cfg.model || "eleven_multilingual_v2";
   async function get(t){
     if(mem.has(t)) return mem.get(t); if(pend.has(t)) return pend.get(t);
@@ -217,30 +219,75 @@ const Vox = (() => {
   function unlock(){ if(unlocked) return; unlocked = true; au = new Audio(); au.preload = "auto";
     au.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA="; const p = au.play(); if(p) p.catch(() => {}); }
   addEventListener("pointerdown", unlock, { once:true, capture:true });
-  async function play(t){
-    if(!on() || !has(t)) return;
-    const u = await Promise.race([get(t), new Promise(r => setTimeout(() => r(null), 6000))]); if(!u || !on()) return;
-    if(!au) au = new Audio();
-    return new Promise(res => { let done = false; const end = () => { if(done) return; done = true; au.onended = au.onerror = null; res(); };
-      au.onended = end; au.onerror = end; au.src = u; const p = au.play(); if(p) p.catch(end); setTimeout(end, 15000); });
+  let token = 0, finish, current, status;
+  function stop(){
+    ++token;
+    if(finish) finish(false);
+    if(au) au.pause();
+    if(device) synth.cancel();
   }
-  function stop(){ try { if(au) au.pause(); } catch {} }
-  async function prefetch(lines){ if(!on()) return; const q = lines.filter(t => !mem.has(t)); let i = 0;
-    const worker = async () => { while(i < q.length && on()){ const t = q[i++]; await get(t); } }; await Promise.all([worker(), worker()]); }
+  function playback(start){
+    return new Promise(resolve => {
+      const end = ok => {
+        if(finish !== end) return;
+        clearTimeout(timer); finish = null; current = null;
+        if(au) au.onended = au.onerror = null;
+        resolve(ok);
+      };
+      finish = end;
+      const timer = setTimeout(() => { end(false); if(au) au.pause(); if(device) synth.cancel(); }, 18000);
+      try { start(end); } catch { end(false); }
+    });
+  }
+  async function play(t){
+    if(!on()) return;
+    stop(); const id = token;
+    if(has(t) && (FILES[t] || fails < 3)){
+      const url = FILES[t] ? "./audio/" + FILES[t] : await Promise.race([get(t), new Promise(r => setTimeout(() => r(null), 4500))]);
+      if(id !== token) return;
+      if(url){
+        const ok = await playback(end => {
+          au ||= new Audio();
+          au.onended = () => end(true); au.onerror = () => end(false);
+          au.src = url; au.play()?.catch(() => end(false));
+        });
+        if(id !== token) return;
+        if(ok){ status.textContent = "ElevenLabs · " + (FILES[t] ? "recorded" : "live"); return; }
+      }
+    }
+    if(device){
+      status.textContent = "Using the device voice. ElevenLabs audio is unavailable.";
+      const ok = await playback(end => {
+        current = new SpeechSynthesisUtterance(t.replace(/ÓNIX/g, "Onyx"));
+        current.lang = "en-US";
+        const voices = synth.getVoices();
+        const voice = voices.find(v => /^en[-_]US/i.test(v.lang) && v.localService);
+        if(voice) current.voice = voice;
+        current.onend = () => end(true); current.onerror = () => end(false);
+        synth.resume(); synth.speak(current);
+      });
+      if(id !== token || ok) return;
+    }
+    status.textContent = "Playback failed. Check media volume and English text-to-speech.";
+    if(!warned){ warned = true; toast("Voice unavailable. Check English text-to-speech in device settings."); }
+  }
+  let warned = false;
+  addEventListener("pagehide", stop);
   function wire(el){ const st = el.querySelector("#voxst"), b = el.querySelector("#voxon"), k = el.querySelector("#voxkey"), v = el.querySelector("#voxvoice"), tb = el.querySelector("#voxtest"); if(!b) return;
-    const paint = () => { const ready = Object.keys(FILES).length > 0 || live(); b.textContent = !ready ? "Not connected" : cfg.on === false ? "Off" : "On"; b.disabled = !ready; b.setAttribute("aria-pressed", String(ready && cfg.on !== false));
-      st.textContent = Object.keys(FILES).length ? "Recorded ElevenLabs lines are available." : live() ? "ElevenLabs voice configured. Test it to confirm playback." : "ÓNIX voice selected. Recorded audio or a private device key is still required."; };
+    status = st; const paint = () => { const ready = device || Object.keys(FILES).length > 0 || live(); b.textContent = !ready ? "Not connected" : cfg.on === false ? "Off" : "On"; b.disabled = !ready; b.setAttribute("aria-pressed", String(ready && cfg.on !== false));
+      st.textContent = Object.keys(FILES).length ? "Recorded ElevenLabs lines are available." : live() ? "ElevenLabs voice configured. Test it to confirm playback." : device ? "Device voice · ElevenLabs audio unavailable." : "No voice available."; };
     k.value = cfg.key || ""; v.value = cfg.voice || ""; paint();
     b.addEventListener("click", () => { cfg.on = cfg.on === false; if(cfg.on === false) stop(); save(); paint(); });
     k.addEventListener("change", () => { cfg.key = k.value.trim(); fails = 0; mem.clear(); save(); paint(); });
     v.addEventListener("change", () => { cfg.voice = v.value.trim() || DEFAULT_VOICE; v.value = cfg.voice; fails = 0; mem.clear(); save(); paint(); });
-    tb.addEventListener("click", async () => { unlock(); const line = `Hi ${NAME}. This is how I sound.`;
-      if(!has(line)){ st.textContent = "No recorded test line or live ElevenLabs key is available."; return; } st.textContent = FILES[line] ? "Loading recorded voice…" : "Asking ElevenLabs…";
-      const u = await get(line); if(!u){ st.textContent = "ElevenLabs did not answer. Check the key and the voice ID."; return; } cfg.on = true; save(); paint(); play(line); });
+    tb.addEventListener("click", () => {
+      unlock(); fails = 0; warned = false; cfg.on = true; save(); paint();
+      play(`Hi ${NAME}. This is how I sound.`);
+    });
   }
-  return { on, play, stop, prefetch, wire, unlock };
+  return { on, play, stop, wire, unlock };
 })();
-const say = async (t, hold = 450) => { speak(t); const v = Vox.play(t); await eng.say(t); await Promise.race([v, eng.sleep(16000)]); await eng.sleep(hold + (Vox.on() ? 150 : 500)); };
+const say = async (t, hold = 450) => { speak(t); const v = Vox.play(t); await eng.say(t); await v; await eng.sleep(hold + (Vox.on() ? 150 : 500)); };
 const clearSubs = async () => { Voice.clearText(); await eng.clearSubs(); };
 const wait = ms => eng.sleep(ms);
 const out = async (...Ls) => { Ls.forEach(kill); clearCounters(); await clearSubs(); };
@@ -924,7 +971,7 @@ setEl.querySelector(".body").innerHTML = `
   <div class="set"><span>Call me</span><b>${NAME}</b></div>
   <p class="label">Colors</p>
   <div class="swatches" role="radiogroup" aria-label="Colors">${THEMES.map(([n, t], i) => `<button type="button" role="radio" aria-checked="${i === 0}" class="sw" data-i="${i}"><i style="background:${t.orb}"></i><i style="background:${t.mesh}"></i><span>${n}</span></button>`).join("")}</div>
-  <p class="label">Voice · ElevenLabs</p>
+  <p class="label">Voice</p>
   <div class="set"><span><b class="tt">Speak the lines</b><small id="voxst"></small></span><button type="button" class="ghost small" id="voxon" aria-pressed="false">Off</button></div>
   <label class="vf"><span>API key</span><input id="voxkey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Stays on this device"></label>
   <label class="vf"><span>Voice ID</span><input id="voxvoice" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="From your ElevenLabs voice"></label>
@@ -1703,18 +1750,25 @@ const Plans = (() => {
   return { page, click, after, open(k){ set = k; cur = null; z = 1; openPage("plans"); } };
 })();
 
-const SAYLINES = ["Your agent. Your partner.", "The one on this job who actually reads every email.", "First things first. What do you work with?", "Connected. That was the boring part.", "I read your inbox. All of 5660. You were cc'd on a lot.", "Back home. Menu's under your thumb.", "Down here, under your thumb.", "Try the colors. I don't mind.", "Before the news. Everything lives under your thumb.", "Your projects live in that menu. Each one is its own space.", "Let's open 5660 Collins. It has the most to say today.", "I'll keep reading. Someone has to.", "Around me: what is urgent on this project. One tap.", "Six players. One hallway. Let me untangle it.", "I also checked the permits. City and County.", "Three dots down: your projects and the menu.", "The little orb: home, and what is urgent.", "Three across: settings. Colors too."].concat(DG ? ["Now the part you actually care about. The garage.", "High tide backs up through old cast iron. The garage floods.", "DERM noticed. October 20. Pumping to the creek stopped.", "So you need two things. A permanent fix. And a legal way to pump meanwhile.", "The permanent fix is RJM's storm plumbing set. Fifteen sheets.", "Three phases. East wing, north centre, west wing.", "Cast iron out, PVC in. Underground lines relined. Four pump stations.", "Permit BC2526722: last I read, still in City review.", "Pancho asked if it's still active. I'd check before he asks again.", "Meanwhile: Class V. A temporary dewatering permit from Miami-Dade.", "Two treatment trains. A hundred gallons a minute each.", "Grit and oil tank. Settling tank. Bag filters at five microns.", "A turbidity sensor decides. Dirty water goes around again.", "Clean water leaves. No padlock. No operator on a chair.", "All hoses and quick couplings, so it reads as temporary.", "Seventeen sheets. Sergio signed and sealed them on December 11.", "Three digital signatures. I checked. All valid.", "They're in your menu, next to the permanent set. Pinch to zoom.", "Four loose ends. I'll chase them. Politely. Repeatedly.", "And Ms. De Torres is waiting. I drafted your reply.", "Nothing leaves without your yes."] : ["Coastal walked floors 2 to 21 on Dec 7.", "Mold on every floor they saw. Seven with bad air.", "One swab. 12.7 million. The limit is 1,000.", "Not a typo.", "The first report said 1,000.", "The revised one says 500.", "Water-damage molds: two spores and you fail.", "Now your numbers. I opened your Xactimates.", "Drywall, priced floor by floor.", "Here's your DocuSketch hallway. Same on every floor.", "You called it on Nov 23. Coastal agrees.", "Their protocol goes deeper. Check it line by line.", "Xactimate stops at the sketch. I don't.", "Your hallway, the way it's really built.", "Coastal's sample, pinned where they took it.", "Their protocol, in order. Containment first.", "Then the carpet comes out.", "You told Cristhian 80 to 90% is affected.", "Plywood, air, clearance. None of it priced yet.", "Re-price before you mobilize. Future you says thanks.", "The Fire Marshal says three floors at a time.", "I don't argue with fire.", "Crew 1 starts on 2, 3 and 4, then climbs to the Penthouse.", "Crew 2 cleans the four priority hallways: 5, 7, 17 and 20.", "Cristhian took it to the Board on December 10. It's a proposal.", "$35,000 for the desiccant. Past due.", "Pancho asked the right question. Let's answer it.", "But check month one first. It looks billed twice.", "One more thing. MTD proposed a guaranteed maximum price.", "Fixed unit prices. Verified quantities. It can only go down.", "Your Nov 20 estimate says $387,041.60. Worth one call.", "Five loose ends. I'll chase them. Politely. Repeatedly.", "And Cristhian wants a plan. I drafted your reply.", "Nothing leaves without your yes.", "AirMD is out. Coastal is in.", "And Coastal is pickier.", "Your master permit is issued. November 6.", "Electrical is the knot. The City wants a revision to the master first.", "ELSPC2601001 still says Applied. No rough inspection until it is issued.", "No rough inspection, no closing walls. I am watching it."], [PF.playersLine, PF.permitIntro].concat(PF.readLines || [], PF.permitLines || []).filter(Boolean), ["Hi ${NAME}. I'm ÓNIX.", "Ready when you are, ${NAME}.", "Welcome back, ${NAME}.", "Home. Ready when you are, ${NAME}."].map(x => x.replace("${NAME}", NAME)));
 let running = false, introduced = false;
 async function run(first){
   if(running) return;
   /* people who already met ÓNIX land on home */
-  if(first && (store.seen || new URLSearchParams(location.search).has("home"))){ introduced = true; eng.meshIn = 1; eng.become("orb", null, 0); [...rail.children].forEach(x => x.className = "done"); rail.classList.add("idle"); showDock(true); say(`Welcome back, ${NAME}.`, 0); return; }
+  if(first && (store.seen || new URLSearchParams(location.search).has("home"))){ introduced = true; eng.meshIn = 1; eng.become("orb", null, 0); [...rail.children].forEach(x => x.className = "done"); rail.classList.add("idle"); showDock(true);
+    if(Vox.on()){
+      const listen = document.createElement("button");
+      listen.className = "ghost small"; listen.textContent = "Hear ÓNIX";
+      listen.style.cssText = "position:absolute;top:calc(36px + env(safe-area-inset-top,0px));right:16px;z-index:6;pointer-events:auto";
+      root.append(listen);
+      listen.onclick = () => { listen.remove(); Vox.unlock(); say(`Welcome back, ${NAME}.`, 0); };
+      dock.addEventListener("click", () => listen.remove(), {once:true});
+    } return; }
   running = true;
   if(first){
     eng.become("scatter", null, 0); eng.meshIn = 0;
     await eng.sleep(200); await eng.become("orb", null, 1200);
-    await eng.tapToStart("Tap to meet ÓNIX");
-    Vox.unlock(); Vox.prefetch(SAYLINES);
+    await eng.tapToStart(Vox.on() ? "Tap to meet ÓNIX with sound" : "Tap to meet ÓNIX");
+    Vox.unlock();
   }
   await meet();
   await dockTour();
