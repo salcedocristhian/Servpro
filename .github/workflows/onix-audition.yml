@@ -1,0 +1,33 @@
+name: ONIX auditions
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/onix-audition.yml']
+permissions:
+  contents: write
+jobs:
+  audition:
+    if: github.event.head_commit.message == 'Generate four short ONIX voice auditions'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Record comparison
+        env:
+          ELEVEN_API_KEY: ${{ secrets.ELEVENLABS }}
+        run: |
+          mkdir -p audio/audition
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          for(const [name,id] of Object.entries({Eldrin:'6WwXjDDEMyNmFG95zycZ',Eddie:'l7kNoIfnJKPg7779LI2t',Darian:'gOupLcAkjEnguROwi4oS',Finley:'fnYMz3F5gMEDGMWcH1ex'})){
+            const file='audio/audition/'+name+'.mp3';
+            if(fs.existsSync(file))continue;
+            const r=await fetch('https://api.elevenlabs.io/v1/text-to-speech/'+id+'?output_format=mp3_44100_128',{method:'POST',headers:{'xi-api-key':process.env.ELEVEN_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({text:"Good morning, Chris. I've reviewed the updates for fifty-six sixty Collins. Before we get into the details, there's one thing I'd like you to see.",model_id:'eleven_multilingual_v2',voice_settings:{stability:0.43,similarity_boost:0.75,style:0,use_speaker_boost:true,speed:1.06}})});
+            if(!r.ok){console.log(name,r.status,(await r.json()).detail?.status?.replace(/[^a-z_]/g,'').slice(0,40));continue}
+            const data=Buffer.from(await r.arrayBuffer()); if(r.headers.get('content-type')?.startsWith('audio/')&&data.length>5000)fs.writeFileSync(file,data);
+          }
+          JS
+          git add audio/audition/*.mp3
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Store ONIX audition clips separately from both profiles'
+          git push origin HEAD:main
