@@ -1,0 +1,14 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Ónix · Prueba de voces</title>
+<style>*{box-sizing:border-box}body{background:#0b1217;color:#f6f5f0;font:16px system-ui;margin:0}main{margin:auto;max-width:570px;padding:36px 20px}small{color:#8ed9cd;letter-spacing:.18em}h1{font-size:32px;letter-spacing:-1px;margin:10px 0}p{color:#b1bec8;line-height:1.45;margin:8px 0 24px}section{border-bottom:1px solid #304149;padding:19px 0;display:flex;align-items:center;gap:16px}strong{display:block;font-size:19px}span{font-size:14px;color:#bac8ce}button,select{cursor:pointer;background:#1c2a31;color:#fff;font:inherit;border:1px solid #3e515a;padding:11px 15px;border-radius:24px}button{margin-left:auto}button[aria-pressed=true]{background:#97e1d2;color:#0b1217}label{display:flex;align-items:center;justify-content:space-between;color:#b1bec8}a{color:#97e1d2}</style>
+<main><small>ÓNIX · ELEVENLABS</small><h1>Elige la voz de ÓNIX</h1><p>Escucha el mismo saludo en inglés. Puedes cambiar de voz mientras suena y ajustar el ritmo.</p>
+<label>Velocidad de reproducción<select id="speed"><option value="1">Original</option><option value="1.05">1.05×</option><option value="1.1">1.10×</option><option value="1.15">1.15×</option><option value="1.5">1.50×</option></select></label>
+<div id="list"></div><p id="msg" role="status"></p><a href="./">Volver al demo</a></main>
+<script>
+const player=new Audio(),speed=document.querySelector('#speed'),msg=document.querySelector('#msg');let active;
+function reset(){if(active){active.textContent='Escuchar';active.setAttribute('aria-label','Escuchar '+active.parentNode.querySelector('strong').textContent);active.setAttribute('aria-pressed','false')}active=null}
+function rate(){player.preservesPitch=true;player.playbackRate=Number(speed.value)}
+speed.onchange=rate;player.onended=reset;
+for(const [name,desc] of [["Eldrin","Barítono británico · voz definida"],["Eddie","Conversacional · cercano"],["Darian","Cálido · sereno"],["Finley","Articulado · formal"]]){
+const row=document.createElement('section');row.innerHTML='<div><strong>'+name+'</strong><span>'+desc+'</span></div><button aria-label="Escuchar '+name+'" aria-pressed="false">Escuchar</button>';document.querySelector('#list').append(row);
+const b=row.querySelector('button');b.onclick=async()=>{player.pause();msg.textContent='';const same=active===b;reset();if(same)return;active=b;b.textContent='Pausar';b.setAttribute('aria-pressed','true');b.setAttribute('aria-label','Pausar '+name);let src='./audio/audition/'+name+'.mp3';if(player.getAttribute('src')!==src)player.src=src;rate();try{await player.play()}catch(e){if(active===b){msg.textContent='No se pudo reproducir el audio. Intenta de nuevo.';reset()}}}
+}</script></html>
