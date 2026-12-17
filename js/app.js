@@ -189,6 +189,7 @@ const clearCounters = () => counters.splice(0).forEach(c => c.remove());
 
 /* ---------- voice: recorded files first, then the owner's ElevenLabs voice live. The key stays in this browser only. ---------- */
 const Vox = (() => {
+  const rate = 1.5;
   let cfg = {}; try { cfg = JSON.parse(localStorage.getItem("onix_voice")) || {}; } catch {}
   const DEFAULT_VOICE = "T2sZgOl8ol4kf4u6yM2z";
   if(!cfg.voice) cfg.voice = DEFAULT_VOICE;
@@ -249,7 +250,9 @@ const Vox = (() => {
         const ok = await playback(end => {
           au ||= new Audio();
           au.onended = () => end(true); au.onerror = () => end(false);
-          au.src = url; au.play()?.catch(() => end(false));
+          au.defaultPlaybackRate = rate; au.src = url;
+          au.preservesPitch = true; au.playbackRate = rate;
+          au.play()?.catch(() => end(false));
         });
         if(id !== token) return;
         if(ok){ status.textContent = "ElevenLabs · " + (FILES[t] ? "recorded" : "live"); return; }
@@ -259,7 +262,7 @@ const Vox = (() => {
       status.textContent = "Using the device voice. ElevenLabs audio is unavailable.";
       const ok = await playback(end => {
         current = new SpeechSynthesisUtterance(t.replace(/ÓNIX/g, "Onyx"));
-        current.lang = "en-US";
+        current.lang = "en-US"; current.rate = rate;
         const voices = synth.getVoices();
         const voice = voices.find(v => /^en[-_]US/i.test(v.lang) && v.localService);
         if(voice) current.voice = voice;
