@@ -190,6 +190,8 @@ const clearCounters = () => counters.splice(0).forEach(c => c.remove());
 /* ---------- voice: recorded files first, then the owner's ElevenLabs voice live. The key stays in this browser only. ---------- */
 const Vox = (() => {
   let cfg = {}; try { cfg = JSON.parse(localStorage.getItem("onix_voice")) || {}; } catch {}
+  const DEFAULT_VOICE = "T2sZgOl8ol4kf4u6yM2z";
+  if(!cfg.voice) cfg.voice = DEFAULT_VOICE;
   const FILES = window.ONIX_AUDIO || {}, mem = new Map(), pend = new Map(); let au = null, unlocked = false, fails = 0;
   const save = () => { try { localStorage.setItem("onix_voice", JSON.stringify(cfg)); } catch {} };
   const live = () => !!(cfg.key && cfg.voice), has = t => !!FILES[t] || live();
@@ -226,14 +228,15 @@ const Vox = (() => {
   async function prefetch(lines){ if(!on()) return; const q = lines.filter(t => !mem.has(t)); let i = 0;
     const worker = async () => { while(i < q.length && on()){ const t = q[i++]; await get(t); } }; await Promise.all([worker(), worker()]); }
   function wire(el){ const st = el.querySelector("#voxst"), b = el.querySelector("#voxon"), k = el.querySelector("#voxkey"), v = el.querySelector("#voxvoice"), tb = el.querySelector("#voxtest"); if(!b) return;
-    const paint = () => { b.textContent = cfg.on === false ? "Off" : "On"; b.setAttribute("aria-pressed", String(cfg.on !== false));
-      st.textContent = Object.keys(FILES).length ? "Recorded lines found in this app." : live() ? "Your ElevenLabs voice, live. The key stays on this device." : "Add your ElevenLabs key and voice ID."; };
+    const paint = () => { const ready = Object.keys(FILES).length > 0 || live(); b.textContent = !ready ? "Not connected" : cfg.on === false ? "Off" : "On"; b.disabled = !ready; b.setAttribute("aria-pressed", String(ready && cfg.on !== false));
+      st.textContent = Object.keys(FILES).length ? "Recorded ElevenLabs lines are available." : live() ? "ElevenLabs voice configured. Test it to confirm playback." : "ÓNIX voice selected. Recorded audio or a private device key is still required."; };
     k.value = cfg.key || ""; v.value = cfg.voice || ""; paint();
     b.addEventListener("click", () => { cfg.on = cfg.on === false; if(cfg.on === false) stop(); save(); paint(); });
     k.addEventListener("change", () => { cfg.key = k.value.trim(); fails = 0; mem.clear(); save(); paint(); });
-    v.addEventListener("change", () => { cfg.voice = v.value.trim(); fails = 0; mem.clear(); save(); paint(); });
-    tb.addEventListener("click", async () => { unlock(); if(!has("x")){ st.textContent = "Add your key and voice ID first."; return; } st.textContent = "Asking ElevenLabs…";
-      const line = `Hi ${NAME}. This is how I sound.`; const u = await get(line); if(!u){ st.textContent = "ElevenLabs did not answer. Check the key and the voice ID."; return; } cfg.on = true; save(); paint(); play(line); });
+    v.addEventListener("change", () => { cfg.voice = v.value.trim() || DEFAULT_VOICE; v.value = cfg.voice; fails = 0; mem.clear(); save(); paint(); });
+    tb.addEventListener("click", async () => { unlock(); const line = `Hi ${NAME}. This is how I sound.`;
+      if(!has(line)){ st.textContent = "No recorded test line or live ElevenLabs key is available."; return; } st.textContent = FILES[line] ? "Loading recorded voice…" : "Asking ElevenLabs…";
+      const u = await get(line); if(!u){ st.textContent = "ElevenLabs did not answer. Check the key and the voice ID."; return; } cfg.on = true; save(); paint(); play(line); });
   }
   return { on, play, stop, prefetch, wire, unlock };
 })();

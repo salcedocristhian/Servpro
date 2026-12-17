@@ -2,8 +2,8 @@
 // Run on your computer (Node 18+), never in CI:   ELEVEN_API_KEY=... ELEVEN_VOICE_ID=... node tools/make-voice.mjs
 // The key is read from the environment and is never written to any file.
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto';
-const key = process.env.ELEVEN_API_KEY, voice = process.env.ELEVEN_VOICE_ID, model = process.env.ELEVEN_MODEL || 'eleven_multilingual_v2';
-if (!key || !voice) { console.error('Set ELEVEN_API_KEY and ELEVEN_VOICE_ID.'); process.exit(1); }
+const key = process.env.ELEVEN_API_KEY, voice = process.env.ELEVEN_VOICE_ID || 'T2sZgOl8ol4kf4u6yM2z', model = process.env.ELEVEN_MODEL || 'eleven_multilingual_v2';
+if (!key) { console.error('Set ELEVEN_API_KEY. The ONIX voice ID is preselected; ELEVEN_VOICE_ID can override it.'); process.exit(1); }
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'); const all = JSON.parse(fs.readFileSync(path.join(root, 'tools/lines.json'), 'utf8'));
 const lines = [...new Set(Object.values(all).flat())]; const map = {}; fs.mkdirSync(path.join(root, 'audio'), { recursive: true });
 for (const [i, t] of lines.entries()) {
